@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#022b30">
+    <title>SLSU EExpress+ | Smart Cloud Locker</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<div id="image-lightbox" class="system-overlay" onclick="this.style.display='none'">
+    <div style="position: absolute; top: 30px; right: 30px; color: white; font-size: 3rem; cursor: pointer; font-weight: bold; text-shadow: 0 0 10px #000;">&times;</div>
+    <img id="lightbox-img" src="" alt="Enlarged Evidence">
+</div>
+
+<div class="top-action-bar" id="top-bar" style="display:none;">
+    <div class="top-logo"><span class="icon-pulse" style="display: inline-block; font-size: 1.2rem; margin-right: 5px;">⚡</span> SLSU EExpress+</div>
+    <div class="action-buttons">
+        <button class="btn-tiny" id="devResetBtnMobile">Format DB</button>
+        <button class="btn-tiny danger" id="logoutBtnMobile">Logout</button>
+    </div>
+</div>
+
+<div id="loading-overlay" class="system-overlay">
+    <div class="icon-pulse">⚡</div>
+    <h1 class="glow-text" style="font-size: 2.8rem; font-weight: 900; letter-spacing: 2px; margin-bottom: 15px;">SLSU EExpress+</h1>
+    <p id="loading-text" style="color: var(--primary-cyan); font-weight: 800; letter-spacing: 4px; font-size: 1rem; text-transform: uppercase;">INITIALIZING SYSTEM...</p>
+</div>
+
+<div id="deposit-success-overlay" class="system-overlay">
+    <div class="icon-pulse" style="font-size: 6rem; color: var(--seafoam); filter: drop-shadow(0 0 30px var(--seafoam)); animation: none;">✅</div>
+    <h1 style="color:var(--seafoam); font-weight:900; font-size: 2.8rem; margin-bottom: 15px; text-shadow: 0 0 20px var(--seafoam-glow); text-align: center;">Delivery Secured</h1>
+    <p style="color: var(--text-main); font-size: 1.1rem; line-height: 1.6; text-align: center; margin-bottom: 35px;">Hardware locked. Data & Security images saved to cloud.</p>
+    <button class="btn btn-success" style="max-width: 350px;" onclick="document.getElementById('deposit-success-overlay').style.display='none'; window.showPane('c-dashboard');">Return to Dashboard</button>
+</div>
+
+<div id="rejection-overlay" class="system-overlay">
+    <div class="feed-card" style="width: 100%; max-width: 450px; padding: 40px; border: 2px solid var(--danger-red); background: var(--bg-deep);">
+        <h2 style="margin:0 0 10px 0; color:var(--danger-red); text-align: center;">Rejected Delivery</h2>
+        <p id="rejection-reason-text" style="text-align:center; color: var(--text-muted); margin-bottom: 25px;">Recipient refused delivery.</p>
+        
+        <div style="margin-bottom: 20px; border-radius: 15px; overflow: hidden; border: 1px solid var(--glass-border);">
+            <div style="background: rgba(0,0,0,0.8); color: var(--text-muted); font-size: 0.75rem; padding: 5px; text-align: center; font-weight: bold; letter-spacing: 1px;">PROOF OF PARCEL</div>
+            <img id="reject-proof-img" src="" style="width: 100%; height: 250px; object-fit: cover; cursor: zoom-in;" onclick="window.openLightbox(this.src)">
+        </div>
+        
+        <button id="reject-hw-btn" class="btn btn-ghost" style="margin-bottom: 25px; border-color: var(--primary-cyan); color: var(--primary-cyan); font-size: 0.85rem;">
+            📷 View Hardware Security Snap
+        </button>
+
+        <button id="unlock-reject-btn" class="btn btn-danger" style="margin-top:10px;">Acknowledge & Retrieve</button>
+        <button class="btn btn-ghost" style="margin-top:15px; border: none; background: transparent;" onclick="document.getElementById('rejection-overlay').style.display='none'">Cancel</button>
+    </div>
+</div>
+
+<div id="invoice-overlay" class="system-overlay">
+    <div class="feed-card" style="width: 100%; max-width: 450px; padding: 40px; border: 2px solid var(--primary-cyan); background: var(--bg-deep);">
+        <h2 style="margin:0 0 10px 0; color:var(--primary-cyan); text-align: center;">Payment Verified</h2>
+        <p style="text-align:center; color: var(--text-muted); margin-bottom: 25px; font-size: 1rem;">E-Wallet Transaction Receipt</p>
+        
+        <div style="border-top:1px dashed var(--glass-border); border-bottom:1px dashed var(--glass-border); padding:25px 0; margin-bottom:25px; text-align: left; width: 100%;">
+            <div style="display:flex; justify-content:space-between; margin-bottom: 15px;">
+                <span style="color: var(--text-muted);">TXN ID:</span><b id="inv-id" style="color:#fff; font-family: monospace;">#---</b>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-bottom: 15px;">
+                <span style="color: var(--text-muted);">Method:</span><b style="color:#fff;">E-Wallet</b>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+                <span style="color: var(--text-muted);">Date:</span><b id="inv-date" style="color:#fff;">--/--/--</b>
+            </div>
+        </div>
+        
+        <div style="display:flex; justify-content:space-between; font-size:2.2rem; font-weight:900; color:var(--primary-cyan); width: 100%;">
+            <span>Total:</span><span id="inv-amount">₱0.00</span>
+        </div>
+        <button class="btn btn-primary" style="margin-top:40px;" onclick="document.getElementById('invoice-overlay').style.display='none'">Close Receipt</button>
+    </div>
+</div>
+
+<div id="topup-overlay" class="system-overlay">
+    <div class="feed-card" style="width: 100%; max-width: 450px; padding: 40px; border: 2px solid var(--primary-cyan); background: var(--bg-deep);">
+        <h2 style="margin:0 0 10px 0; color:var(--primary-cyan); text-align: center;">Top Up Balance</h2>
+        <p style="text-align:center; color: var(--text-muted); margin-bottom: 25px; font-size: 0.95rem;">Select your preferred payment gateway.</p>
+        
+        <div class="input-group">
+            <span class="input-label">Payment Platform</span>
+<select id="topup-method" style="width: 100%; padding: 20px 22px; border-radius: 16px; background: rgba(0, 0, 0, 0.4); border: 1px solid var(--glass-border); color: white; font-size: 1.05rem; font-family: inherit; outline: none; cursor: pointer;">                <option value="GCash">GCash</option>
+                <option value="PayMaya">PayMaya</option>
+                <option value="PayPal">PayPal</option>
+            </select>
+        </div>
+
+        <div class="input-group" style="text-align: center;">
+            <span class="input-label" style="text-align: center;">Amount (₱)</span>
+            <input type="number" id="topup-amount" class="amount-field" value="100.00" step="0.01">
+        </div>
+        
+        <button class="btn btn-success" style="margin-top:20px;" onclick="window.processTopUp()">Proceed to Payment</button>
+        <button class="btn btn-ghost" style="margin-top:15px; border: none; background: transparent;" onclick="document.getElementById('topup-overlay').style.display='none'">Cancel</button>
+    </div>
+</div>
+
+<div id="opening-overlay" class="system-overlay" data-locker="">
+    <div class="icon-pulse" style="font-size: 7rem; margin-bottom: 25px;">🚪</div>
+    <h1 class="glow-text" style="font-weight:900; font-size: 3rem; margin-bottom: 15px; text-align: center;">Locker Unlocked</h1>
+    <p id="deposit-instructions" style="color: var(--text-main); font-size: 1.3rem; line-height: 1.6; text-align: center;">System is monitoring internal weight.</p>
+    <div id="weight-confirm-icon" style="display:none; font-size: 5rem; margin-top: 25px;">📦✅</div>
+</div>
+
+<div id="camera-overlay" class="system-overlay">
+    <h2 style="margin-bottom: 15px; color: var(--primary-cyan); font-weight: 900; text-align: center;">Scan Hardware QR Code</h2>
+    <p style="color: var(--text-muted); margin-bottom: 35px; font-size: 1.1rem; text-align: center;">Align the locker's TFT display inside the frame.</p>
+    <div id="qr-reader"></div>
+    <button class="btn btn-danger" style="margin-top:40px; max-width:350px;" onclick="window.stopCameraScanner()">Cancel Scanner</button>
+</div>
+
+<div id="auth-overlay" style="position:fixed; inset:0; background: linear-gradient(145deg, var(--bg-dark-teal) 0%, var(--bg-emerald) 100%); z-index:100000; display:flex; justify-content:center; align-items:center; padding:20px;">
+    <div class="auth-card">
+        <div class="icon-pulse" style="font-size: 5.5rem; margin-bottom: 10px; filter: drop-shadow(0 0 30px var(--primary-cyan));">⚡</div>
+        <h1 class="glow-text" style="text-align: center;">SLSU EExpress+</h1>
+        <p>Logistics Access Terminal</p>
+        
+        <div class="input-group">
+            <input type="email" id="emailField" placeholder="Email Address" value="alexismortel12@gmail.com">
+        </div>
+        <div class="input-group" style="margin-bottom: 35px;">
+            <input type="password" id="passwordField" placeholder="Password">
+        </div>
+        <button class="btn btn-primary" id="loginBtn">Secure Login</button>
+    </div>
+</div>
+
+<div class="main-app" id="app-body" style="display:none;">
+    
+    <div class="sidebar" id="desktop-sidebar">
+        <div class="desktop-sidebar-logo">
+            <div class="icon-pulse" style="font-size: 4rem; filter: drop-shadow(0 0 15px var(--primary-cyan)); text-align: center;">⚡</div>
+            <h1 class="glow-text" style="text-align: center; font-size: 1.8rem;">SLSU EExpress+</h1>
+        </div>
+
+        <div id="nav-courier-desk" class="nav-wrapper" style="display:none;">
+            <div class="nav-item active" id="nav-dash-desk" onclick="window.showPane('c-dashboard')">
+                <span class="icon">⌂</span>
+                <span class="nav-label">Dashboard</span>
+            </div>
+            <div class="nav-item" id="nav-drop-desk" onclick="window.showPane('c-drop-off')">
+                <span class="icon">⊕</span>
+                <span class="nav-label">Process Delivery</span>
+            </div>
+        </div>
+
+        <div id="nav-recipient-desk" class="nav-wrapper" style="display:none;">
+            <div class="nav-item active" id="nav-rec-desk" onclick="window.showPane('r-dashboard')">
+                <span class="icon">⌂</span>
+                <span class="nav-label">Active Items</span>
+            </div>
+            <div class="nav-item" id="nav-his-desk" onclick="window.showPane('r-history')">
+                <span class="icon">◷</span>
+                <span class="nav-label">History</span>
+            </div>
+        </div>
+
+        <div class="desktop-action-buttons">
+            <button class="btn btn-ghost" id="devResetBtnDesktop">Format System</button>
+            <button class="btn btn-danger" id="logoutBtnDesktop">End Session</button>
+        </div>
+    </div>
+
+    <div class="content-wrapper">
+        
+        <div id="c-dashboard" class="pane">
+            <div class="section-title-wrapper">
+                <h2 class="desktop-title" style="text-align: center;">Courier <b>Dashboard</b></h2>
+            </div>
+            
+            <div class="wallet-card">
+                <p style="font-size:0.85rem; color: var(--text-muted); font-weight: 900; letter-spacing: 2px;">TOTAL SYSTEM REVENUE</p>
+                <h1 style="margin-top: 10px; color: var(--primary-cyan); text-shadow: 0 0 20px var(--primary-glow);">₱<span id="total-rev">0.00</span></h1>
+            </div>
+            
+            <div class="section-title-wrapper">
+                <h3 style="font-weight: 900; font-size: 1.5rem; color: #fff; margin-bottom: 10px;">Pending Deliveries</h3>
+                <button class="btn-tiny" onclick="window.toggleCourierHistory()">Toggle History Logs</button>
+            </div>
+            
+            <div id="pending-list" style="width: 100%; display: flex; flex-direction: column;"></div>
+            
+            <div id="courier-history-card" style="display:none; width: 100%; margin-top: 20px;">
+                <div class="section-title-wrapper">
+                    <h3 style="font-weight: 900; font-size: 1.5rem; color: var(--text-muted);">Transaction History</h3>
+                </div>
+                <div id="courier-past-list" style="display: flex; flex-direction: column;"></div>
+            </div>
+        </div>
+
+        <div id="c-drop-off" class="pane">
+            <div class="section-title-wrapper">
+                <h2 style="text-align: center;">Process <b>Delivery</b></h2>
+            </div>
+            
+            <div id="drop-step-1" style="width: 100%;">
+                <div class="feed-card" style="padding: 35px 25px;">
+                    
+                    <div class="input-group" style="text-align: center;">
+                        <span class="input-label" style="text-align: center;">Transaction Amount (₱)</span>
+                        <input type="number" id="amount-due" class="amount-field" value="0.00" step="0.01">
+                    </div>
+                    
+                    <div style="display:flex; gap:15px; margin-bottom:35px;">
+                        <button id="btn-pre" class="btn btn-ghost active" style="flex:1;" onclick="window.setPayment('Prepaid')">Prepaid</button>
+                        <button id="btn-pay" class="btn btn-ghost" style="flex:1;" onclick="window.setPayment('Pay on Pickup')">Pay on Pickup</button>
+                    </div>
+                    
+                    <div class="desktop-two-col">
+                        <div class="input-group">
+                            <span class="input-label">Customer Target Info</span>
+                            <input type="text" id="rec-name" placeholder="Recipient Full Name" required>
+                            
+                            <input type="email" id="rec-email" placeholder="Recipient App Email Account (Required)" required style="margin-top: 15px; border-color: var(--primary-cyan);">
+                            <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 8px; padding-left: 5px;">Must be registered: alexis_recipient1@gmail.com or alexis_recipient2@gmail.com</p>
+
+                            <input type="tel" id="rec-phone" placeholder="Recipient Contact Number" required style="margin-top: 15px;">
+                        </div>
+                        
+                        <div class="input-group">
+                            <span class="input-label" style="color: var(--warning-gold);">Courier Authorization</span>
+                            <input type="text" id="cour-name" placeholder="Your Name / ID" required>
+                            <input type="tel" id="cour-phone" placeholder="Your Phone / Plate No." required style="margin-top: 15px;">
+                        </div>
+                    </div>
+                    
+                    <div class="input-group" style="margin-bottom: 40px; margin-top: 15px;">
+                        <span class="input-label" style="color: var(--primary-cyan); text-align: center;">Proof of Delivery Stage</span>
+                        <button class="btn btn-ghost" style="border-style: dashed; padding: 30px; border-color: var(--primary-cyan); color: var(--primary-cyan);" onclick="document.getElementById('f-cam').click()">
+                            <span style="font-size: 2rem; margin-right: 15px;">📸</span> Tap to capture parcel
+                        </button>
+                        <input type="file" id="f-cam" capture="environment" accept="image/*" style="display:none" onchange="window.previewPhoto(this)">
+                        
+                        <div class="feed-image-wrapper" id="preview-wrapper" style="display:none; margin-top: 25px; cursor: zoom-in;" onclick="window.openLightbox(document.getElementById('preview-img').src)">
+                            <div class="image-badge">STAGED PARCEL</div>
+                            <img id="preview-img" class="evidence-img" style="margin:0;">
+                        </div>
+                    </div>
+                    
+                    <button class="btn btn-primary" onclick="window.proceedToGrid()">Verify & Select Locker</button>
+                </div>
+            </div>
+            
+            <div id="drop-step-2" style="display:none; width: 100%; flex-direction: column;">
+                <div class="feed-card" style="background: transparent; border: none; box-shadow: none;">
+                    <h3 style="font-weight: 900; font-size: 1.8rem; color: #fff; margin-bottom: 30px; text-align: center;">Select Available Locker</h3>
+                    
+                    <div class="locker-grid">
+                        <div id="grid-l1" class="locker-node available" onclick="window.selectLocker(1)">
+                            <h3>01</h3>
+                            <small id="status-l1">AVAILABLE</small>
+                            <span id="weight-l1" class="weight-pill">0g</span>
+                        </div>
+                        <div id="grid-l2" class="locker-node available" onclick="window.selectLocker(2)">
+                            <h3>02</h3>
+                            <small id="status-l2">AVAILABLE</small>
+                            <span id="weight-l2" class="weight-pill">0g</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="width: 100%; display: flex; justify-content: center; margin-top: 20px;">
+                    <button class="btn btn-ghost" style="max-width: 400px;" onclick="window.backToStep1()">Back to Edit Details</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="r-dashboard" class="pane">
+            <div class="section-title-wrapper">
+                <h2 class="desktop-title" style="text-align: center;">Active <b>Retrievals</b></h2>
+            </div>
+            
+            <div class="wallet-card" style="background: linear-gradient(135deg, rgba(251, 191, 36, 0.1), rgba(239, 68, 68, 0.05)); border-color: var(--warning-gold); box-shadow: 0 0 30px var(--warning-glow);">
+                <p style="font-size:0.85rem; color: var(--warning-gold); font-weight: 900; letter-spacing: 2px;">WALLET BALANCE</p>
+                <h1 style="margin-top: 10px; color: #fff; text-shadow: 0 0 20px var(--warning-glow);">₱<span id="wallet-bal">0.00</span></h1>
+                
+                <button class="btn btn-primary" style="margin-top: 25px; font-size: 0.95rem; padding: 18px; border-radius: 16px; background: linear-gradient(135deg, #fbbf24, #d97706); color: #000; border: none; box-shadow: 0 10px 25px rgba(251, 191, 36, 0.4);" onclick="document.getElementById('topup-overlay').style.display='flex'">➕ Cash In / Top Up</button>
+            </div>
+            
+            <div class="section-title-wrapper">
+                <h3 style="font-weight: 900; font-size: 1.5rem; color: #fff;">Incoming Deliveries</h3>
+            </div>
+            
+            <div id="recipient-content" style="width: 100%; display: flex; flex-direction: column;"></div>
+        </div>
+        
+        <div id="r-history" class="pane">
+            <div class="section-title-wrapper">
+                <h2 class="desktop-title" style="text-align: center;">Transaction <b>History</b></h2>
+            </div>
+            
+            <div class="section-title-wrapper">
+                <h3 style="font-weight: 900; font-size: 1.5rem; color: #fff;">Past Records</h3>
+            </div>
+            
+            <div id="history-content" style="width: 100%; display: flex; flex-direction: column;"></div>
+        </div>
+    </div>
+
+    <div class="bottom-nav mobile-nav" id="mobile-nav" style="display:none;">
+        
+        <div id="nav-courier-mob" class="nav-wrapper" style="display:none;">
+            <div class="nav-item active" id="nav-dash-mob" onclick="window.showPane('c-dashboard')">
+                <span class="icon">⌂</span>
+                <span class="nav-label">Dashboard</span>
+            </div>
+            <div class="nav-item" id="nav-drop-mob" onclick="window.showPane('c-drop-off')">
+                <span class="icon">⊕</span>
+                <span class="nav-label">Deliver</span> 
+            </div>
+        </div>
+
+        <div id="nav-recipient-mob" class="nav-wrapper" style="display:none;">
+            <div class="nav-item active" id="nav-rec-mob" onclick="window.showPane('r-dashboard')">
+                <span class="icon">⌂</span>
+                <span class="nav-label">Active Items</span>
+            </div>
+            <div class="nav-item" id="nav-his-mob" onclick="window.showPane('r-history')">
+                <span class="icon">◷</span>
+                <span class="nav-label">History</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="module" src="app.js"></script>
+
+</body>
+</html>
